@@ -26,6 +26,9 @@ sel4_cfg_if! {
     }
 }
 
+#[sel4_cfg(HARDWARE_DEBUG_API)]
+declare_fault_newtype!(DebugException, seL4_Fault_DebugException);
+
 /// Corresponds to `seL4_Fault`.
 #[sel4_cfg_enum]
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -43,6 +46,8 @@ pub enum Fault {
     VCpuFault(VCpuFault),
     #[sel4_cfg(ARM_HYPERVISOR_SUPPORT)]
     VPpiEvent(VPpiEvent),
+    #[sel4_cfg(HARDWARE_DEBUG_API)]
+    DebugException(DebugException),
 }
 
 impl Fault {
@@ -73,6 +78,10 @@ impl Fault {
                 #[sel4_cfg(ARM_HYPERVISOR_SUPPORT)]
                 sys::seL4_Fault_Splayed::VPPIEvent(inner) => {
                     Self::VPpiEvent(VPpiEvent::from_inner(inner))
+                }
+                #[sel4_cfg(HARDWARE_DEBUG_API)]
+                sys::seL4_Fault_Splayed::DebugException(inner) => {
+                    Self::DebugException(DebugException::from_inner(inner))
                 }
             }
         }

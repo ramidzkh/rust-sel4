@@ -12,8 +12,8 @@ use std::fmt::Write;
 use std::ops::Range;
 use std::path::Path;
 
-use proc_macro2::{Ident, TokenStream};
-use quote::{format_ident, quote};
+use proc_macro2::{Ident, Span, TokenStream};
+use quote::quote;
 
 use sel4_config::sel4_cfg_bool;
 
@@ -21,6 +21,21 @@ use super::{Condition, parse_xml};
 
 mod parse;
 use parse::*;
+
+macro_rules! format_ident {
+    ($fmt:expr) => {{
+        let s = &format!($fmt);
+        syn::parse_str::<Ident>(s)
+            .ok()
+            .unwrap_or_else(|| Ident::new_raw(s, Span::call_site()))
+    }};
+    ($fmt:expr, $($rest:expr)*) => {{
+        let s = &format!($fmt, $($rest,)*);
+        syn::parse_str::<Ident>(s)
+            .ok()
+            .unwrap_or_else(|| Ident::new_raw(s, Span::call_site()))
+    }};
+}
 
 const WORD_SIZE: usize = sel4_config::sel4_cfg_usize!(WORD_SIZE);
 
@@ -193,7 +208,9 @@ impl<'a> InvocationGenerator<'a> {
                     f
                 })
             );
-            let fmt_args = in_params.iter().map(|param| raw_ident(&param.name));
+            let fmt_args = in_params
+                .iter()
+                .map(|param| format_ident!("{}", param.name));
             quote! {
                 log::trace!(#fmt_string, service, #(#fmt_args,)*);
             }
@@ -243,7 +260,7 @@ impl<'a> InvocationGenerator<'a> {
         let mut toks = quote!();
         let mut layout_helper = LayoutHelper::new(&self.parameter_types);
         for param in in_params {
-            let name = raw_ident(&param.name);
+            let name = format_ident!("{}", param.name);
             match self.parameter_types.get(&param.ty) {
                 ParameterType::Capability => {
                     let ix = layout_helper.lay_down_cap();
@@ -352,7 +369,7 @@ impl<'a> ParameterListGenerator<'a> {
     fn generate(&self) -> Vec<TokenStream> {
         let mut param_list = vec![];
         for param in self.in_params.iter().chain(self.out_params.iter()) {
-            let var_ident = raw_ident(&param.name);
+            let var_ident = format_ident!("{}", param.name);
             let ty = format_ident!("{}", param.ty);
             let ty_suffix = match self.parameter_types.get(&param.ty) {
                 ParameterType::Primitive {
@@ -571,8 +588,4 @@ impl ParameterTypes {
 
         this
     }
-}
-
-fn raw_ident(s: &str) -> Ident {
-    format_ident!("r#{}", s)
 }
